@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 1;
+window_.APP_V = 2;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -35,6 +35,294 @@ const hours = m => Math.floor(m / 60) + ' h ' + pad(Math.round(m % 60));
 const nice = s => DL[dow(s)] + ' ' + date(s).getDate() + ' de ' + MESES[date(s).getMonth()];
 const short = s => date(s).getDate() + '/' + (date(s).getMonth() + 1);
 const fmt = n => n == null ? '–' : n.toFixed(2).replace('.', ',');
+
+/* Una frase distinta cada día hasta el 26 de septiembre. */
+const PHRASES = `Hoy empieza la cuenta atrás. Machete.
+El uniforme se gana los días normales.
+No necesitas ganas, necesitas sentarte.
+Un test más es un rival menos.
+Tu placa se está fabricando hoy.
+Empieza. Lo demás viene solo.
+Cada tema cerrado es terreno ganado.
+El 7,5 se construye a ladrillos.
+Hoy nadie te regala nada. Cógelo tú.
+Tu yo de septiembre te está mirando.
+Poco y todos los días gana a mucho y nunca.
+La pereza no aprueba oposiciones.
+Siéntate como si ya fueras policía: cumpliendo.
+Hoy se suma. Siempre se suma.
+El que sigue, llega.
+No estudias por hoy, estudias por tu vida.
+Fallar en casa sale gratis. Falla y aprende.
+Una hora limpia vale más que tres distraídas.
+El móvil puede esperar. Tu plaza no.
+Machete al temario, sin pensarlo dos veces.
+Cada error repasado ya no te caza.
+La disciplina es cumplir sin público.
+Hoy toca ser mejor que ayer por poco.
+No mires la montaña, mira el siguiente paso.
+El cansancio pasa. El apto se queda.
+Tú puedes con 50 preguntas. Dale.
+La plaza tiene nombre. Ponle el tuyo.
+Quien repasa, remata.
+Constancia: tu arma reglamentaria.
+Hoy también. Sobre todo hoy.
+Los días flojos son los que marcan la diferencia.
+Un día cumplido no lo borra nadie.
+Estudia ahora y celebra luego.
+No te compares: supérate.
+El temario no se asusta. Tú tampoco.
+Abre el tema y entra sin llamar.
+Aquí se viene a aprobar.
+Lo difícil de hoy será lo fácil de junio.
+Tu futuro agradece este rato.
+Sin excusas: un test y a por el siguiente.
+Cada punto cuenta. Ve a por él.
+El esfuerzo callado hace ruido el día del examen.
+Hoy vas sumando galones.
+Cumple primero, descansa después.
+La nota sube cuando tú no bajas.
+Te preparas para proteger. Empieza por tu plan.
+Una pregunta bien aprendida puede ser tu plaza.
+Si hoy cuesta, hoy vale doble.
+El éxito es aburrido: repetir y repetir.
+Firme. Que esto va en serio.
+No hace falta perfecto, hace falta hecho.
+El examen premia al pesado. Sé pesado.
+Gana la mañana y ganas el día.
+Aunque sea tarde, todavía es hoy.
+Tu rival está dudando. Tú no.
+A machete: tema, test, repaso.
+Lo que hoy repasas, mañana lo disparas.
+Cada día delante del tema eres más peligroso.
+Has elegido ser policía. Demuéstralo en silencio.
+El sillón no da plazas.
+Un paso firme y otro más.
+Hoy construyes confianza.
+Lo vas a agradecer a las diez de la noche.
+No rompas la cadena.
+Tu nota media escucha lo que haces hoy.
+Se oposita con la cabeza y con el culo en la silla.
+Entrena la mente como entrenas el cuerpo.
+Quien quiere la placa, madruga por ella.
+Un fallo es una pista, no una sentencia.
+Aprieta ahora, que septiembre no avisa.
+La suerte le llega al que lleva diez repasos.
+Hoy no negocias contigo.
+Menos pensarlo, más hacerlo.
+Cada tema dominado te quita miedo.
+Vas en serio, y se nota.
+Respira, enfoca, ejecuta.
+El premio es toda una vida de lo tuyo.
+La meta no se mueve. Tú sí.
+Con calma, pero sin parar.
+Las dudas de hoy, resueltas hoy.
+Eres lo que repites.
+El que repite, se sabe el BOE de memoria.
+Otro día, otro golpe al temario.
+Nadie dijo fácil. Dijeron posible.
+Empuja. Aunque sea un poco.
+Hazlo por el día de la jura.
+Tu compromiso no depende del humor.
+La racha se cuida como el uniforme.
+Cabeza fría y bolígrafo caliente.
+Hoy entrenas para no temblar ese día.
+La plaza se pelea tema a tema.
+Aunque no se vea, estás avanzando.
+Quien aguanta, gana.
+El test de hoy es un ensayo de tu gran día.
+Sé el opositor que te daría miedo.
+No pares ahora que ya rueda.
+Una sesión más y estás más cerca.
+Tu objetivo no entiende de lunes.
+Los minutos sueltos también aprueban.
+Lo que empiezas, lo acabas.
+Ponte serio diez minutos y verás.
+Hoy vuelves a elegir ser policía.
+El apto se entrena, el 7,5 también.
+Nada de medias tintas: completo.
+Sigue. El que abandona te deja su hueco.
+Orden, método y machete.
+Cada noche cumplida duermes mejor.
+La mejora pequeña, repetida, es enorme.
+No esperes inspiración: ficha y al tajo.
+Tu familia verá el resultado. Tú haces el trabajo.
+Hoy, aunque nadie mire.
+La cima está hecha de días como este.
+Te estás convirtiendo en alguien que cumple.
+Menos excusas que preguntas en blanco.
+Vas a llegar si no dejas de ir.
+Un tema a la vez y el mundo es tuyo.
+El miedo al examen se cura con tests.
+Suda el temario.
+Ese 7,5 tiene que caer.
+Hoy se gana la batalla pequeña.
+Eres más cabezón que el temario.
+La constancia pega más fuerte que el talento.
+Enciende el modo opositor.
+Repasar no es volver atrás, es asegurar.
+Cada intento te afina.
+Un poco de sacrificio, mucha vida después.
+Ya has llegado más lejos que quien no empezó.
+Ni un día en blanco sin motivo.
+La puerta de la academia se abre estudiando.
+Hoy dejas huella en el calendario.
+Haz que este punto sea verde.
+Que no te lo cuenten: apruébalo.
+El trabajo bien hecho empieza antes de la placa.
+Primero la obligación. Siempre.
+Tu nivel de hoy es el suelo de mañana.
+No hay atajos, hay constancia.
+Lee despacio, responde seguro.
+El detalle que hoy miras, mañana puntúa.
+Dale sentido al día: súmale un test.
+Aunque el turno canse, tú decides.
+Poco sueño, poco tiempo, mucho corazón: algo cae.
+Hoy tu mejor versión, aunque sea corta.
+No te rindas en un día malo.
+Cada bloque de estudio es una patrulla ganada.
+Quieres la plaza: compórtate como quien la quiere.
+Cierra bocas estudiando.
+La motivación arranca, la costumbre termina.
+Tu cabeza puede más de lo que se queja.
+Esto se gana por insistencia.
+Machete fino: fallos fuera.
+Una semana fuerte empieza por hoy.
+El que sabe sus fallos ya va por delante.
+Vuelve al esquema y domina el terreno.
+Sin prisa no; sin pausa, seguro.
+Haz hoy lo que otros dejan para mañana.
+No cuentes solo los días: haz que cuenten.
+La placa no pesa nada comparada con las ganas.
+Ahora estudia; ya habrá tiempo de presumir.
+Que tu yo de ayer quede atrás.
+Entra, estudia, sal más fuerte.
+Cada acierto es una bala en la recámara.
+El objetivo es claro: aprobar. El camino: hoy.
+Un opositor constante es imparable.
+La duda se va cuando empieza el test.
+Si fuera fácil, sobrarían plazas.
+Tu historia se escribe con días repetidos.
+Aguanta el tirón.
+Ese tema que evitas es el que te hará crecer.
+Atácalo por donde más duele: los fallos.
+El calor, el frío y el sueño no corrigen exámenes.
+Hoy te ganas el descanso.
+Sigue sumando, que el total impresiona.
+La paciencia también es disciplina.
+Hazlo simple: abrir, leer, responder.
+Que la nota hable por ti.
+Cuando dudes, estudia cinco minutos.
+Estás a un test de sentirte mejor.
+La mente fuerte repite sin quejarse.
+Ni milagros ni magia: horas.
+El cuerpo se prepara, la cabeza también.
+Honra el plan que tú mismo pusiste.
+Cada día cumplido es una promesa cobrada.
+Mira lo que llevas, no solo lo que falta.
+No te frenes: vas lanzado.
+Apunta alto. El 7,5 es el mínimo de tu orgullo.
+Ser policía empieza siendo responsable hoy.
+Un verde más en el camino.
+Hoy se estudia aunque no apetezca.
+El examen llega para todos; preparado, para pocos.
+Tu ventaja es no saltarte hoy.
+Concéntrate: un tema, cero distracciones.
+Quien domina su tiempo, domina el temario.
+Sangre fría, temario caliente.
+La recompensa está al final del pasillo.
+Sigue picando piedra.
+Las leyes entran por insistencia.
+Cuesta arriba se hacen las piernas.
+No hay día pequeño si sumas.
+Cumplir hoy es respetarte.
+Ya estás en camino: no te bajes.
+Vas a mirar atrás y flipar.
+El esfuerzo de hoy no caduca.
+Confía en el proceso y aliméntalo.
+Remata la jornada como se debe.
+Un buen policía no deja nada a medias.
+Ojos en el objetivo, manos en el tema.
+Lo mejor de tu año está por llegar.
+Cada repaso ata un cabo.
+Afina, que ya sabes mucho.
+Ahora es cuando se separan los que van en serio.
+No bajes el ritmo, súbele el foco.
+Sé tu propio instructor: exige.
+Hoy sin drama: se hace y punto.
+El sueño se cumple despierto.
+Treinta minutos ahora valen oro.
+Haz que merezca la pena el cansancio.
+Tu mejor marca está por salir.
+Sigue siendo el que no falla.
+El temario es finito. Tus ganas, no.
+Lo que hoy parece mucho, mañana lo tendrás.
+La calma del examen se fabrica ahora.
+Un día más fuerte que tus excusas.
+A por ello, sin mirar el reloj.
+Llevas meta, llevas plan, lleva tú el paso.
+El que entrena repasos no improvisa.
+Aún queda partido: juégalo entero.
+Más cerca que ayer. Siempre.
+Tu placa premia la terquedad.
+Nada te define más que volver a intentarlo.
+Quédate un poco más: ahí está la diferencia.
+Haz limpio el test y sucio el temario de apuntes.
+Fuerte de cabeza, firme de piernas.
+Esto va de aguantar bonito.
+Hoy se trabaja el orgullo de mañana.
+Que septiembre te pille sobrado.
+Puedes. Y además lo estás haciendo.
+No aflojes en la curva.
+Se nota quien ha repetido: que se te note.
+Cada jornada cuenta como una prueba superada.
+Trabaja callado, aprueba fuerte.
+Ve a por el verde de hoy.
+La meta se acerca, tú también.
+Tu constancia ya es una victoria.
+Un último esfuerzo diario, cada día.
+Lo estás construyendo. No lo sueltes.
+Domina lo básico y lo demás cae.
+Simulacro a simulacro, sin miedo.
+Quien llega preparado, disfruta el examen.
+Aprovecha hoy: no vuelve.
+Sigue firme, que ya se huele.
+La disciplina de hoy es tu libertad de mañana.
+Estudia como si la plaza fuera hoy.
+Pule los fallos: brillan en la nota.
+Vas a por la tuya, sin pedir permiso.
+Queda menos y sabes más.
+Que nada te saque del carril.
+El tramo final se prepara antes del final.
+Serenidad y a rematar.
+Cada tema repasado es tranquilidad en el bolsillo.
+No inventes: haz lo que te ha traído hasta aquí.
+Cuida el sueño, cumple el plan, gana el día.
+Ya no eres el que empezó.
+Confía: las horas están ahí.
+Fino, frío y constante.
+Lo tienes más cerca de lo que crees.
+Último empujón, el mismo de siempre.
+Vas armado de repasos.
+La cabeza alta: has trabajado.
+Aprieta los dientes y sonríe.
+El hábito ya juega a tu favor.
+Hoy rematas, no empiezas de cero.
+Sigue así hasta el final.
+Estás listo para lo que viene, y hoy un poco más.
+Lo duro ya lo has hecho muchas veces.
+Entra en la recta final pisando fuerte.
+Que no quede nada por repasar hoy.
+El examen se acerca: tú ya vienes entrenado.
+Mantén el pulso. Queda muy poco.
+Repasa lo tuyo y descansa con orgullo.`.split('\n');
+const LAST = {0: 'Hoy es el día. Respira, confía y a por tu plaza.', 1: 'Mañana es tuyo. Hoy, repaso suave y a dormir.', 2: 'Dos días. No te midas: confía.',
+  3: 'Tres días. Calma y repaso de tus fallos.', 4: 'Cuatro días. Ya está hecho lo gordo.', 5: 'Cinco días. Esquemas, fallos y cabeza fría.', 6: 'Seis días. Nada nuevo, todo firme.', 7: 'Última semana. Has llegado. Remátalo.'};
+const daysLeft = d => Math.max(0, diff(d, END));
+function phrase(d) {
+  const n = daysLeft(d), i = diff('2026-12-29', d) % PHRASES.length;
+  return LAST[n] || PHRASES[(i + PHRASES.length) % PHRASES.length];
+}
 
 /* ---------- reglas de tests ---------- */
 function fresh(today) {
@@ -201,7 +489,7 @@ function buildPlan(S, today, events, gymNames) {
   return {wake: S.cfg.wake, hard: S.cfg.hard, sleep: S.cfg.sleep, testApp: S.cfg.testApp, start: S.start, end: END,
     def: 1 + S.cfg.topicMin, streak: streak(S, today, events), words: WORDS, keywords: KEYWORDS, days: days};
 }
-const R = {END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
+const R = {PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
 if (typeof module !== 'undefined') { module.exports = R; return; }
 
 /* ---------- pantalla: base ---------- */
@@ -321,11 +609,15 @@ function screenHome() {
   const w = S.gym.weeks[monday(d)] || {}, gym = Object.keys(w).filter(k => w[k] === dow(d)).map(k => gymNames()[k]);
   const door = (to, icon, title, sub, color) => `<button class="door" style="--c:${color}" data-a="go" data-v="${to}"><i>${icon}</i><span><b>${title}</b><span class="so">${sub}</span></span></button>`;
   const p = st();
-  let h = `<h1>Persistencia</h1><div class="so">Quedan ${Math.max(0, diff(d, END))} días · racha ${streak(S, d, events)} · media ${fmt(med)}</div>`;
+  let h = `<h1>Persistencia</h1><div class="so">Racha ${streak(S, d, events)} · media ${fmt(med)}</div>`;
+  h += `<button class="card" data-a="go" data-v="camino" style="text-align:center;padding:20px 15px"><div class="so">Te quedan</div><div class="big ac" style="font-size:76px">${daysLeft(d)}</div><div>días hasta tu objetivo</div><div style="font-size:18px;margin-top:14px">«${phrase(d)}»</div><div class="so" style="margin-top:10px">Ver mi camino ›</div></button>`;
+  if (S.moved[d]) h += card('<b>Hoy no has podido. No pasa nada.</b><div class="so">Mañana, a por algo mejor.</div>');
+  else if (S.moved[add(d, -1)]) h += card('<b class="am">Ayer aplazaste. Tranquilo.</b><div class="so">Hoy toca hacerlo un poco mejor.</div>');
   if (!p.notifications || !p.overlay) h += card('<b class="am">Faltan permisos: así no puedo darte la lata.</b>' + btn('Activarlos', 'go', 'ajustes', 'p'));
   h += door('tests', '📝', 'Tests', rest(d) ? 'Hoy se descansa' : S.moved[d] ? 'Hoy aplazado' : n ? 'Te faltan ' + n : 'Hoy hecho ✔', '#ff5a36');
   h += door('study', '📚', 'Estudio', 'Hoy ' + hours(today) + (med == null ? '' : ' · nota ' + fmt(med) + ' de 7,50'), '#7c9cff');
   h += door('gym', '💪', 'Gimnasio', gym.length ? 'Hoy: ' + gym.join(' y ') : 'Ver mi semana', '#f2c14e');
+  h += door('camino', '🎯', 'Mi camino', 'Puntitos, curva y logros', '#3ddc84');
   h += card('<h2>Hoy trabajo de…</h2>' + seg(d) + (dayEvents(d) ? `<div class="so">Calendario: ${dayEvents(d)}</div>` : '') + btn('Todos mis horarios', 'go', 'turnos'));
   h += btn('Ajustes', 'go', 'ajustes');
   return h;
@@ -464,7 +756,7 @@ Object.assign(acts, {
         close();
         if (!out) return note('No caben', 'Prueba otra opción.');
         changed();
-        note('Aplazado', 'Queda así:\n' + Object.keys(out).sort().map(x => nice(x) + ': ' + (out[x][0] ? '+' + out[x][0] + ' general ' : '') + (out[x][1] ? '+' + out[x][1] + ' de 50' : '')).join('\n'));
+        note('No has podido hoy: no pasa nada', 'El día que viene, haz algo mejor.\n\nQueda así:\n' + Object.keys(out).sort().map(x => nice(x) + ': ' + (out[x][0] ? '+' + out[x][0] + ' general ' : '') + (out[x][1] ? '+' + out[x][1] + ' de 50' : '')).join('\n'));
       };
       const pick = () => { const v = val(s, 'f'); return v > d ? v : add(d, 1); };
       s.querySelector('#a').onclick = () => go(d, add(d, 1), 99);
@@ -833,8 +1125,9 @@ Object.assign(acts, {
       s.querySelector('#b').onclick = () => {
         const next = add(add(x.w, S.gym.weeks[x.w][x.t]), 1), m = monday(next);
         delete S.gym.weeks[x.w][x.t]; (S.gym.weeks[m] = S.gym.weeks[m] || {})[x.t] = dow(next); close(); changed();
+        note('No pasa nada', 'Hoy no has podido. Mañana, a por él y un poco mejor.');
       };
-      s.querySelector('#c').onclick = () => { S.gym.log[x.k] = {ok: false}; close(); changed(); };
+      s.querySelector('#c').onclick = () => { S.gym.log[x.k] = {ok: false}; close(); changed(); note('No pasa nada', 'Hoy no has podido. El próximo entreno, a tope.'); };
       s.querySelector('#no').onclick = close;
     });
   },
@@ -886,6 +1179,70 @@ Object.assign(acts, {
   pdf: () => N.print(routineHtml())
 });
 
+/* ---------- mi camino: del 30 de diciembre al 26 de septiembre ---------- */
+const FIRST = '2026-12-30';
+function dayState(d, today) {
+  if (rest(d)) return 'rest';
+  if (S.moved[d]) return 'moved';
+  if (d > today || d < S.start) return 'future';
+  const q = quota(S, d, today, events), left = pending(S, d, today, events);
+  return !left ? 'ok' : left < q.generals + q.topics ? 'half' : d === today ? 'future' : d === S.start ? 'future' : 'fail';
+}
+const DOT = {ok: '#1f9d5c', half: '#b7791f', fail: '#c0392b', rest: '#3b82f6', moved: '#8b5cf6', future: '#22242f'};
+function totals(today) {
+  let ok = 0, best = 0, row = 0;
+  for (let d = S.start; d <= today && d <= END; d = add(d, 1)) {
+    if (isOff(S, d)) continue;
+    if (done(S, d, today, events)) { ok++; row++; best = Math.max(best, row); } else if (d < today) row = 0;
+  }
+  return {ok: ok, best: best, hours: S.study.reduce((a, x) => a + x.min, 0) / 60, tests: S.exams.length,
+    topics: new Set(S.study.map(x => x.tema).concat(S.exams.map(e => e.tema)).filter(Boolean)).size,
+    gym: Object.keys(S.gym.log).filter(k => !k.startsWith('libre-') && S.gym.log[k].ok).length,
+    pulls: S.gym.pulls.reduce((m, p) => Math.max(m, p.reps), 0), run: S.gym.runs.reduce((m, r) => Math.min(m, r.sec), 999),
+    med: mean(S.exams), nine: S.exams.some(e => e.s >= 9)};
+}
+function trophies(t) {
+  const goal = (name, have, need) => ({name: name, have: Math.min(Math.floor(have), need), need: need});
+  return [goal('Primer día cumplido', t.ok, 1), goal('7 días seguidos', t.best, 7), goal('30 días seguidos', t.best, 30), goal('100 días cumplidos', t.ok, 100),
+    goal('200 días cumplidos', t.ok, 200), goal('10 horas de estudio', t.hours, 10), goal('100 horas de estudio', t.hours, 100), goal('500 horas de estudio', t.hours, 500),
+    goal('50 tests', t.tests, 50), goal('200 tests', t.tests, 200), goal('500 tests', t.tests, 500), goal('10 temas tocados', t.topics, 10), goal('Los 45 temas', t.topics, 45),
+    goal('Un 9 o más', t.nine ? 1 : 0, 1), goal('Media de 7,5 con 20 tests', t.tests >= 20 && t.med >= TARGET ? 1 : 0, 1), goal('30 entrenos', t.gym, 30),
+    goal('100 entrenos', t.gym, 100), goal('17 dominadas', t.pulls, 17), goal('1000 m en 3:24', t.run <= 204 ? 1 : 0, 1)];
+}
+function weekly() {
+  const by = {};
+  for (const e of S.exams) (by[monday(e.d)] = by[monday(e.d)] || []).push(e);
+  return Object.keys(by).sort().map(w => mean(by[w]));
+}
+function screenCamino() {
+  const today = T(), n = daysLeft(today), all = diff(FIRST, END) + 1, gone = Math.max(0, Math.min(all, diff(FIRST, today))), t = totals(today);
+  let h = head('Mi camino') + card(`<div class="so">Te quedan</div><div class="big ac">${n}</div><div>días hasta tu objetivo</div><div class="bar"><div style="width:${gone / all * 100}%"></div></div><div class="so">Recorrido: ${Math.round(gone / all * 100)} %</div>`);
+  h += card(`<div class="row"><div><div class="so">Días cumplidos</div><h1 class="ok">${t.ok}</h1></div><div><div class="so">Mejor racha</div><h1>${t.best}</h1></div><div><div class="so">Horas</div><h1>${Math.round(t.hours)}</h1></div></div>`);
+  const w = weekly().slice(-40);
+  if (w.length > 1) {
+    const y = s => 100 - s * 10, x = i => i * 300 / (w.length - 1), up = w[w.length - 1] - w[0];
+    h += card(`<h2>Tu curva, semana a semana</h2><svg viewBox="-4 -6 308 112" width="100%"><line x1="0" x2="300" y1="${y(TARGET)}" y2="${y(TARGET)}" stroke="#3ddc84" stroke-dasharray="5 5"/>` +
+      `<polyline fill="none" stroke="#ff5a36" stroke-width="3" points="${w.map((s, i) => x(i) + ',' + y(s)).join(' ')}"/>${w.map((s, i) => `<circle cx="${x(i)}" cy="${y(s)}" r="3.5" fill="${tone(s)}"/>`).join('')}</svg>` +
+      `<div class="${up >= 0 ? 'ok' : 'am'}">${up >= 0 ? '▲ Has subido ' + fmt(up) : '▼ Has bajado ' + fmt(-up) + ': toca remontar'}</div>`);
+  } else h += card('<h2>Tu curva, semana a semana</h2><div class="so">Aparece cuando tengas notas de dos semanas distintas.</div>');
+  h += '<div class="so" style="margin-top:12px">Verde hecho · ámbar a medias · rojo nada · azul descanso · morado aplazado</div>';
+  let m = date('2026-12-01');
+  while (iso(m) <= END) {
+    const y = m.getFullYear(), mo = m.getMonth(), len = new Date(y, mo + 1, 0).getDate();
+    let g = '<div></div>'.repeat(dow(iso(m)));
+    for (let i = 1; i <= len; i++) {
+      const x = y + '-' + pad(mo + 1) + '-' + pad(i);
+      g += x < FIRST || x > END ? '<div></div>' : `<div class="dot" style="background:${DOT[dayState(x, today)]}${x === today ? ';border:2px solid #fff' : ''}">${x === END ? '🎯' : i}</div>`;
+    }
+    if (iso(m) >= '2027-01-01' || today < '2027-01-01') h += card(`<h2>${MESES[mo]} ${y}</h2><div class="grid">${g}</div>`);
+    m = new Date(y, mo + 1, 1, 12);
+  }
+  const list = trophies(t);
+  h += card(`<h2>Logros · ${list.filter(a => a.have >= a.need).length} de ${list.length}</h2>` + list.map(a =>
+    `<div class="row" style="margin-top:8px"><span class="${a.have >= a.need ? '' : 'so'}">${a.have >= a.need ? '🏅' : '🔒'} ${a.name}</span><span class="so">${a.have >= a.need ? '¡Conseguido!' : a.need > 1 ? a.have + ' / ' + a.need : ''}</span></div>`).join(''));
+  return h;
+}
+
 /* ---------- armazón ---------- */
 const SECTIONS = {
   tests: {tabs: [['Hoy', screenHoy], ['Objetivos', screenPuntos]]},
@@ -895,7 +1252,7 @@ const SECTIONS = {
 function render() {
   const y = window.scrollY, sec = SECTIONS[view];
   document.body.className = view;
-  const body = session ? screenSession() : sec ? sec.tabs[tab][1]() : view === 'turnos' ? screenTurnos() : view === 'ajustes' ? screenAjustes() : screenHome();
+  const body = session ? screenSession() : sec ? sec.tabs[tab][1]() : view === 'turnos' ? screenTurnos() : view === 'ajustes' ? screenAjustes() : view === 'camino' ? screenCamino() : screenHome();
   document.getElementById('app').innerHTML = body + (sec ? '<nav>' + sec.tabs.map((t, i) => `<button class="${i === tab ? 'on' : ''}" data-a="tab" data-v="${i}">${t[0]}</button>`).join('') + '</nav>' : '') + '<div id="timer"></div>';
   if (restEnd > Date.now()) restTimer((restEnd - Date.now()) / 1000);
   window.scrollTo(0, y);
@@ -930,7 +1287,7 @@ document.head.appendChild(style);
 load(); save(); render(); showFail();
 const splash = document.createElement('div');
 splash.id = 'splash';
-splash.innerHTML = '<div class="big ac">7,5</div><h2 style="margin-top:8px">Persistencia</h2><div class="so">Hoy también.</div>';
+splash.innerHTML = `<div class="big ac" style="font-size:72px">${daysLeft(T())}</div><h2 style="margin-top:8px">días para tu objetivo</h2><div class="so">Hoy también.</div>`;
 document.body.appendChild(splash);
 setTimeout(() => { splash.style.opacity = 0; setTimeout(() => splash.remove(), 400); }, 900);
 if (window.appOK) window.appOK();
