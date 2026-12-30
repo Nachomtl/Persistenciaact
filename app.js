@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 3;
+window_.APP_V = 4;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -660,7 +660,7 @@ function screenHoy() {
     h += ob(t >= q.topics, `De la semana · ${q.topics} × 50`, Math.min(t, q.topics) + ' de ' + q.topics + ' · ' + (topics.length ? 'Tema ' + topics.join(', ') : 'sin tema'), '1');
     h += btn('Temas de esta semana', 'weekTopics');
   }
-  else h += card('<h2>¿Has hecho un test igualmente?</h2><div class="so">Apúntalo para guiarte. Hoy no te exige nada.</div>' + btn('Apuntar general', 'add', '0') + btn('Apuntar de un tema', 'add', '1'));
+  h += card(`<h2>Apuntar cualquier test</h2><div class="so">${off ? 'Hoy no te exige nada: es para guiarte.' : 'Cuando quieras y con las preguntas que sean.'}</div>` + btn('Apuntar general', 'add', '0') + btn('Apuntar de un tema', 'add', '1'));
   h += btn('Apuntar extra (InnoTest / personalizado)', 'add', '2');
   if (day.length) h += card('<h2>Apuntado hoy</h2>' + day.map(e => examLine(e, true)).join(''));
   return h;
@@ -701,29 +701,29 @@ function screenPuntos() {
 /* Formulario de nota. type: 0 general, 1 semana, 2 extra; tema opcional (desde Estudio). */
 function addExam(type, tema) {
   const d = T(), q = quota(S, d, d, events), topics = weekTopics(S, d, events);
-  const off = isOff(S, d);   // en descanso o aplazado se apunta igual, sin mínimos ni repaso
-  const min = off ? 1 : type === 0 ? q.questions : type === 1 ? 50 : 1;
+  const off = isOff(S, d);
+  const min = type === 0 ? q.questions : type === 1 ? 50 : 1;   // para contar como obligatorio; apuntar se puede siempre
   const free = type === 2;
   sheet(`<h2>${tema ? 'Test del tema ' + tema : ['General','De la semana','Extra'][type]}</h2>` +
     `<div class="so">Número de preguntas</div><input id="n" type="number" inputmode="numeric" value="${type === 0 ? q.questions : 50}">` +
     '<div class="so" style="margin-top:8px">Nota sobre 10</div><input id="s" inputmode="decimal" placeholder="Ej. 7,65">' +
     `<div class="so" style="margin-top:8px">Dónde lo has hecho</div><select id="src"><option value="plat">Plataforma</option><option value="inno">InnoTest</option><option value="otro">Otro / personalizado</option></select>` +
     (type && !tema ? `<div class="so" style="margin-top:8px">Número de tema (0 = varios)</div><input id="t" type="number" inputmode="numeric" value="${topics[0] || 0}">` : '') +
-    (type !== 1 && !tema ? '<div class="so" style="margin-top:8px">¿Cuántos temas entraban? (opcional)</div><input id="nt" type="number" inputmode="numeric" placeholder="Ej. 20">' : '') +
+    (!tema ? '<div class="so" style="margin-top:8px">¿Cuántos temas entraban? (opcional)</div><input id="nt" type="number" inputmode="numeric" placeholder="Ej. 20">' : '') +
     (free ? `<div class="so" style="margin-top:8px">Fecha</div><input id="d" type="date" value="${d}" max="${d}">` : '') +
     '<div class="so red" id="err"></div><button class="p" id="ok">Guardar</button><button id="no">Cancelar</button>', s => {
     s.querySelector('#no').onclick = close;
     s.querySelector('#ok').onclick = () => {
       const score = parseFloat(val(s, 's').replace(',', '.')), n = parseInt(val(s, 'n'), 10);
-      const err = !(score >= 0 && score <= 10) ? 'La nota va de 0 a 10' : !(n >= min) ? 'Mínimo ' + min + ' preguntas. Uno más corto va como extra.' : '';
+      const err = !(score >= 0 && score <= 10) ? 'La nota va de 0 a 10' : !(n >= 1) ? 'Pon el número de preguntas' : '';
       if (err) return s.querySelector('#err').textContent = err;
       const num = tema || (type ? parseInt(val(s, 't'), 10) || 0 : 0), when = free ? val(s, 'd') || d : d;
       // Un test de 50 de un tema de la semana apuntado desde Estudio cuenta como el obligatorio.
       const t = free && tema && n >= 50 && when === d && topics.includes(num) && pending(S, d, d, events) ? 1 : type;
-      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off, src: val(s, 'src'), tema: num, f: '',
+      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off || n < min, src: val(s, 'src'), tema: num, f: '',
         temas: s.querySelector('#nt') ? Math.max(0, Math.min(45, parseInt(val(s, 'nt'), 10) || 0)) : 0});
       close(); changed();
-      if (t < 2 && !off) note('Apuntado', 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
+      if (t < 2 && !off) note('Apuntado', n < min ? 'Cuenta para tu media. Como obligatorio hacen falta ' + min + ' preguntas.' : 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
     };
   });
 }
