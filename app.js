@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 2;
+window_.APP_V = 3;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -636,7 +636,7 @@ function screenAjustes() {
 
 /* ---------- tests ---------- */
 const SRC = {plat: 'Plataforma', inno: 'InnoTest', otro: 'Otro'};
-const examLine = (e, full) => `<div style="margin-top:12px"><div class="row"><span><b>${['General','Semana','Test'][e.t]}${e.tema ? ' · tema ' + e.tema : ''}</b><div class="so">${short(e.d)} · ${e.q} preg. · ${SRC[e.src] || 'Otro'}</div></span><b class="${cls(e.s)}">${fmt(e.s)}</b></div>` +
+const examLine = (e, full) => `<div style="margin-top:12px"><div class="row"><span><b>${['General','Semana','Test'][e.t]}${e.tema ? ' · tema ' + e.tema : ''}</b><div class="so">${short(e.d)} · ${e.q} preg.${e.temas ? ' · ' + e.temas + ' temas' : ''} · ${SRC[e.src] || 'Otro'}</div></span><b class="${cls(e.s)}">${fmt(e.s)}</b></div>` +
   (e.r ? (e.f ? `<div class="so">Fallos: ${esc(e.f)}</div>` : '') : '<div class="so am">Falta repasar: hasta entonces no cuenta.</div>' + btn('He repasado los fallos', 'review', e.id, 'p')) +
   (full ? btn('Borrar', 'del', e.id, 'sm') : '') + '</div>';
 function screenHoy() {
@@ -660,6 +660,7 @@ function screenHoy() {
     h += ob(t >= q.topics, `De la semana · ${q.topics} × 50`, Math.min(t, q.topics) + ' de ' + q.topics + ' · ' + (topics.length ? 'Tema ' + topics.join(', ') : 'sin tema'), '1');
     h += btn('Temas de esta semana', 'weekTopics');
   }
+  else h += card('<h2>¿Has hecho un test igualmente?</h2><div class="so">Apúntalo para guiarte. Hoy no te exige nada.</div>' + btn('Apuntar general', 'add', '0') + btn('Apuntar de un tema', 'add', '1'));
   h += btn('Apuntar extra (InnoTest / personalizado)', 'add', '2');
   if (day.length) h += card('<h2>Apuntado hoy</h2>' + day.map(e => examLine(e, true)).join(''));
   return h;
@@ -700,13 +701,15 @@ function screenPuntos() {
 /* Formulario de nota. type: 0 general, 1 semana, 2 extra; tema opcional (desde Estudio). */
 function addExam(type, tema) {
   const d = T(), q = quota(S, d, d, events), topics = weekTopics(S, d, events);
-  const min = type === 0 ? q.questions : type === 1 ? 50 : 1;
+  const off = isOff(S, d);   // en descanso o aplazado se apunta igual, sin mínimos ni repaso
+  const min = off ? 1 : type === 0 ? q.questions : type === 1 ? 50 : 1;
   const free = type === 2;
   sheet(`<h2>${tema ? 'Test del tema ' + tema : ['General','De la semana','Extra'][type]}</h2>` +
-    `<div class="so">Número de preguntas</div><input id="n" type="number" inputmode="numeric" value="${type === 0 ? min : 50}">` +
+    `<div class="so">Número de preguntas</div><input id="n" type="number" inputmode="numeric" value="${type === 0 ? q.questions : 50}">` +
     '<div class="so" style="margin-top:8px">Nota sobre 10</div><input id="s" inputmode="decimal" placeholder="Ej. 7,65">' +
     `<div class="so" style="margin-top:8px">Dónde lo has hecho</div><select id="src"><option value="plat">Plataforma</option><option value="inno">InnoTest</option><option value="otro">Otro / personalizado</option></select>` +
     (type && !tema ? `<div class="so" style="margin-top:8px">Número de tema (0 = varios)</div><input id="t" type="number" inputmode="numeric" value="${topics[0] || 0}">` : '') +
+    (type !== 1 && !tema ? '<div class="so" style="margin-top:8px">¿Cuántos temas entraban? (opcional)</div><input id="nt" type="number" inputmode="numeric" placeholder="Ej. 20">' : '') +
     (free ? `<div class="so" style="margin-top:8px">Fecha</div><input id="d" type="date" value="${d}" max="${d}">` : '') +
     '<div class="so red" id="err"></div><button class="p" id="ok">Guardar</button><button id="no">Cancelar</button>', s => {
     s.querySelector('#no').onclick = close;
@@ -717,9 +720,10 @@ function addExam(type, tema) {
       const num = tema || (type ? parseInt(val(s, 't'), 10) || 0 : 0), when = free ? val(s, 'd') || d : d;
       // Un test de 50 de un tema de la semana apuntado desde Estudio cuenta como el obligatorio.
       const t = free && tema && n >= 50 && when === d && topics.includes(num) && pending(S, d, d, events) ? 1 : type;
-      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2, src: val(s, 'src'), tema: num, f: ''});
+      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off, src: val(s, 'src'), tema: num, f: '',
+        temas: s.querySelector('#nt') ? Math.max(0, Math.min(45, parseInt(val(s, 'nt'), 10) || 0)) : 0});
       close(); changed();
-      if (t < 2) note('Apuntado', 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
+      if (t < 2 && !off) note('Apuntado', 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
     };
   });
 }
