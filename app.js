@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 4;
+window_.APP_V = 5;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -636,7 +636,7 @@ function screenAjustes() {
 
 /* ---------- tests ---------- */
 const SRC = {plat: 'Plataforma', inno: 'InnoTest', otro: 'Otro'};
-const examLine = (e, full) => `<div style="margin-top:12px"><div class="row"><span><b>${['General','Semana','Test'][e.t]}${e.tema ? ' · tema ' + e.tema : ''}</b><div class="so">${short(e.d)} · ${e.q} preg.${e.temas ? ' · ' + e.temas + ' temas' : ''} · ${SRC[e.src] || 'Otro'}</div></span><b class="${cls(e.s)}">${fmt(e.s)}</b></div>` +
+const examLine = (e, full) => `<div style="margin-top:12px"><div class="row"><span><b>${e.nom ? esc(e.nom) : ['General','Semana','Test'][e.t] + (e.tema ? ' · tema ' + e.tema : '')}</b><div class="so">${short(e.d)}${e.nom ? ' · ' + ['General','Semana','Test'][e.t] + (e.tema ? ' · tema ' + e.tema : '') : ''} · ${e.q} preg.${e.temas ? ' · ' + e.temas + ' temas' : ''} · ${SRC[e.src] || 'Otro'}</div></span><b class="${cls(e.s)}">${fmt(e.s)}</b></div>` +
   (e.r ? (e.f ? `<div class="so">Fallos: ${esc(e.f)}</div>` : '') : '<div class="so am">Falta repasar: hasta entonces no cuenta.</div>' + btn('He repasado los fallos', 'review', e.id, 'p')) +
   (full ? btn('Borrar', 'del', e.id, 'sm') : '') + '</div>';
 function screenHoy() {
@@ -705,7 +705,8 @@ function addExam(type, tema) {
   const min = type === 0 ? q.questions : type === 1 ? 50 : 1;   // para contar como obligatorio; apuntar se puede siempre
   const free = type === 2;
   sheet(`<h2>${tema ? 'Test del tema ' + tema : ['General','De la semana','Extra'][type]}</h2>` +
-    `<div class="so">Número de preguntas</div><input id="n" type="number" inputmode="numeric" value="${type === 0 ? q.questions : 50}">` +
+    `<div class="so">Nombre (opcional, para guiarte)</div><input id="nom" maxlength="60" placeholder="Ej. Simulacro 3">` +
+    `<div class="so" style="margin-top:8px">Número de preguntas</div><input id="n" type="number" inputmode="numeric" value="${type === 0 ? q.questions : 50}">` +
     '<div class="so" style="margin-top:8px">Nota sobre 10</div><input id="s" inputmode="decimal" placeholder="Ej. 7,65">' +
     `<div class="so" style="margin-top:8px">Dónde lo has hecho</div><select id="src"><option value="plat">Plataforma</option><option value="inno">InnoTest</option><option value="otro">Otro / personalizado</option></select>` +
     (type && !tema ? `<div class="so" style="margin-top:8px">Número de tema (0 = varios)</div><input id="t" type="number" inputmode="numeric" value="${topics[0] || 0}">` : '') +
@@ -720,7 +721,7 @@ function addExam(type, tema) {
       const num = tema || (type ? parseInt(val(s, 't'), 10) || 0 : 0), when = free ? val(s, 'd') || d : d;
       // Un test de 50 de un tema de la semana apuntado desde Estudio cuenta como el obligatorio.
       const t = free && tema && n >= 50 && when === d && topics.includes(num) && pending(S, d, d, events) ? 1 : type;
-      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off || n < min, src: val(s, 'src'), tema: num, f: '',
+      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off || n < min, src: val(s, 'src'), tema: num, f: '', nom: val(s, 'nom'),
         temas: s.querySelector('#nt') ? Math.max(0, Math.min(45, parseInt(val(s, 'nt'), 10) || 0)) : 0});
       close(); changed();
       if (t < 2 && !off) note('Apuntado', n < min ? 'Cuenta para tu media. Como obligatorio hacen falta ' + min + ' preguntas.' : 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
