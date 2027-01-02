@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 6;
+window_.APP_V = 7;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -441,7 +441,7 @@ function resetPruebas(S, today) {
     S.exams = S.exams.filter(e => e.id >= CUT || four(e));
   }
   S.moved = {}; S.extra = {}; S.quota = {}; S.start = today; S.failShown = today;
-  return found ? 'ok' : 'nofound';
+  return found ? 'ok' : S.exams.length ? 'nofound' : null;
 }
 /* Quitar los exámenes extra que un aplazamiento puso en un día. */
 function dropExtra(S, day) {
@@ -660,6 +660,8 @@ const SRC = {plat: 'Plataforma', inno: 'InnoTest', otro: 'Otro'};
 const examLine = (e, full) => `<div style="margin-top:12px"><div class="row"><span><b>${e.nom ? esc(e.nom) : ['General','Semana','Test'][e.t] + (e.tema ? ' · tema ' + e.tema : '')}</b><div class="so">${short(e.d)}${e.nom ? ' · ' + ['General','Semana','Test'][e.t] + (e.tema ? ' · tema ' + e.tema : '') : ''} · ${e.q} preg.${e.temas ? ' · ' + e.temas + ' temas' : ''} · ${SRC[e.src] || 'Otro'}</div></span><b class="${cls(e.s)}">${fmt(e.s)}</b></div>` +
   (e.r ? (e.f ? `<div class="so">Fallos: ${esc(e.f)}</div>` : '') : '<div class="so am">Falta repasar: hasta entonces no cuenta.</div>' + btn('He repasado los fallos', 'review', e.id, 'p')) +
   (full ? btn('Borrar', 'del', e.id, 'sm') : '') + '</div>';
+const temasText = l => (l.length > 1 ? 'Temas ' : 'Tema ') + (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0]);
+const todayPick = d => S.pick && S.pick.d === d && S.pick.temas.length ? S.pick.temas : null;
 function screenHoy() {
   const d = T(), q = quota(S, d, d, events), n = pending(S, d, d, events), off = isOff(S, d);
   const day = S.exams.filter(e => e.d === d), topics = weekTopics(S, d, events);
@@ -679,8 +681,19 @@ function screenHoy() {
     const g = day.filter(e => isGeneral(e, q)).length, t = day.filter(isTopic).length;
     const ob = (ok, title, sub, type) => card(`<h2 class="${ok ? 'ok' : ''}">${ok ? '✔' : '○'} ${title}</h2><div class="so">${sub}</div>${ok ? '' : btn('Apuntar nota', 'add', type)}`);
     h += ob(g >= q.generals, `General · ${q.generals} × ${q.questions} preguntas`, Math.min(g, q.generals) + ' de ' + q.generals, '0');
-    h += ob(t >= q.topics, `De la semana · ${q.topics} × 50`, Math.min(t, q.topics) + ' de ' + q.topics + ' · ' + (topics.length ? 'Tema ' + topics.join(', ') : 'sin tema'), '1');
-    h += btn('Temas de esta semana', 'weekTopics');
+    const pick = todayPick(d), next = weekTopics(S, add(monday(d), 7), events);
+    if (t >= q.topics) h += ob(true, `De la semana · ${q.topics} × 50`, t + ' de ' + q.topics, '1');
+    else if (pick) h += card(`<h2>○ Hoy toca: ${temasText(pick)}</h2><div class="so">Test de 50 · ${t} de ${q.topics}</div>` + btn('Apuntar nota', 'add', '1') + btn('Cambiar tema', 'unpick'));
+    else {
+      const info = n => { const done = S.exams.filter(e => e.tema === n && e.d >= monday(d)).length; return 'Tema ' + n + (done ? ' · ' + done + ' hecho' + (done > 1 ? 's' : '') + ' esta semana' : ''); };
+      h += card('<h2>○ ¿De qué vas a hacer el test de 50?</h2>' +
+        `<div class="so">${topics.length ? 'Esta semana, según tu calendario:' : 'Esta semana no veo temas en tu calendario.'}</div>` +
+        topics.map(n => btn(info(n), 'pick', String(n))).join('') +
+        (topics.length > 1 && topics.length < 6 ? btn('Un test con todos: ' + topics.join(', '), 'pick', topics.join('.')) : '') +
+        btn(topics.length ? 'Otros temas' : 'Elegir temas', 'pickAny', '', topics.length ? '' : 'p'));
+    }
+    if (next.length) h += card(`<div class="so">La semana que viene</div><b>${temasText(next)}</b>`);
+    h += btn('Corregir los temas de la semana', 'weekTopics');
   }
   h += card(`<h2>Apuntar cualquier test</h2><div class="so">${off ? 'Hoy no te exige nada: es para guiarte.' : 'Cuando quieras y con las preguntas que sean.'}</div>` + btn('Apuntar general', 'add', '0') + btn('Apuntar de un tema', 'add', '1'));
   h += btn('Apuntar extra (InnoTest / personalizado)', 'add', '2');
@@ -726,12 +739,13 @@ function addExam(type, tema) {
   const off = isOff(S, d);
   const min = type === 0 ? q.questions : type === 1 ? 50 : 1;   // para contar como obligatorio; apuntar se puede siempre
   const free = type === 2;
+  const pick = type === 1 && !tema ? todayPick(d) : null;
   sheet(`<h2>${tema ? 'Test del tema ' + tema : ['General','De la semana','Extra'][type]}</h2>` +
-    `<div class="so">Nombre (opcional, para guiarte)</div><input id="nom" maxlength="60" placeholder="Ej. Simulacro 3">` +
+    `<div class="so">Nombre (opcional, para guiarte)</div><input id="nom" maxlength="60" placeholder="Ej. Simulacro 3" value="${pick && pick.length > 1 ? temasText(pick) : ''}">` +
     `<div class="so" style="margin-top:8px">Número de preguntas</div><input id="n" type="number" inputmode="numeric" value="${type === 0 ? q.questions : 50}">` +
     '<div class="so" style="margin-top:8px">Nota sobre 10</div><input id="s" inputmode="decimal" placeholder="Ej. 7,65">' +
     `<div class="so" style="margin-top:8px">Dónde lo has hecho</div><select id="src"><option value="plat">Plataforma</option><option value="inno">InnoTest</option><option value="otro">Otro / personalizado</option></select>` +
-    (type && !tema ? `<div class="so" style="margin-top:8px">Número de tema (0 = varios)</div><input id="t" type="number" inputmode="numeric" value="${topics[0] || 0}">` : '') +
+    (type && !tema ? `<div class="so" style="margin-top:8px">Número de tema (0 = varios)</div><input id="t" type="number" inputmode="numeric" value="${pick ? (pick.length === 1 ? pick[0] : 0) : topics[0] || 0}">` : '') +
     (!tema ? '<div class="so" style="margin-top:8px">¿Cuántos temas entraban? (opcional)</div><input id="nt" type="number" inputmode="numeric" placeholder="Ej. 20">' : '') +
     `<div class="so" style="margin-top:8px">Fecha (cámbiala si lo hiciste otro día)</div><input id="d" type="date" value="${d}" max="${d}">` +
     '<div class="so red" id="err"></div><button class="p" id="ok">Guardar</button><button id="no">Cancelar</button>', s => {
@@ -814,6 +828,22 @@ Object.assign(acts, {
     });
   },
   del: id => confirmSheet('¿Borrar este resultado?', 'Borrar', () => { S.exams = S.exams.filter(x => x.id !== +id); changed(); }),
+  pick: v => { S.pick = {d: T(), temas: String(v).split('.').map(Number)}; changed(); },
+  unpick: () => { delete S.pick; changed(); },
+  pickAny: () => {
+    const chosen = new Set();
+    sheet('<h2>¿Qué temas entran en tu test de 50?</h2><div class="so">Toca uno o varios.</div><div class="grid" style="grid-template-columns:repeat(6,1fr)">' +
+      Array.from({length: 45}, (_, i) => `<button data-n="${i + 1}" style="padding:10px 0;margin:0">${i + 1}</button>`).join('') +
+      '</div><button class="p" id="ok">Listo</button><button id="no">Cancelar</button>', s => {
+      s.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+        const n = +b.dataset.n, on = !chosen.has(n);
+        on ? chosen.add(n) : chosen.delete(n);
+        b.style.background = on ? '#ff5a36' : '';
+      });
+      s.querySelector('#no').onclick = close;
+      s.querySelector('#ok').onclick = () => { if (!chosen.size) return; S.pick = {d: T(), temas: [...chosen].sort((a, b) => a - b)}; close(); changed(); };
+    });
+  },
   weekTopics: () => ask('Temas de esta semana', [['t', 'Ej: 8 y 11 (vacío = los del calendario)', weekTopics(S, T(), events).join(', ')]], s => {
     const t = val(s, 't');
     S.manual = t ? {week: monday(T()), topics: t} : {week: '', topics: ''}; close(); changed();
@@ -1322,6 +1352,7 @@ style.textContent = css;
 document.head.appendChild(style);
 load();
 const reset = resetPruebas(S, T());
+if (!S.reset2) { S.reset2 = true; if (S.manual.week === '2026-12-28') S.manual = {week: '', topics: ''}; }
 save(); render(); showFail();
 if (reset) setTimeout(() => note(reset === 'ok' ? 'Empiezas de cero' : 'Aplazados quitados', reset === 'ok' ? 'He dejado solo tu test del 4. Estudio, gimnasio y horarios siguen igual.' : 'No he encontrado el test del 4, así que no he borrado ningún test.'), 1800);
 const splash = document.createElement('div');

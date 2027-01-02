@@ -1,5 +1,5 @@
 {
- "v": 6,
- "sig": "MEUCIQCttOvsctZI+OlNwt7cWfML4S71/aC3JL16lnmHzUSuUwIgOchZBVK59K7I26Rm/VvtLl/FyOo9/MMWKoflTvW2ky4=",
- "notes": "Quitadas las pruebas: queda tu test del 4. Ya puedes corregir lo aplazado y poner fecha a cualquier test."
+ "v": 7,
+ "sig": "MEYCIQCCw+fRxZBJSxXmg9cEjI5hLHph63iLQurQQhaFQCPIAAIhAJPd3cupa7Iqv9PuAUOwtSYhXkz25EX6j8sER9Cd6mcF",
+ "notes": "El test de 50 ahora te pregunta qué tema vas a hacer, según tu calendario, y te enseña los de la semana que viene."
 }
