@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 10;
+window_.APP_V = 11;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -327,7 +327,7 @@ function phrase(d) {
 /* ---------- reglas de tests ---------- */
 function fresh(today) {
   return {v: 1, start: today, exams: [], study: [], topics: {}, timer: null, diary: {},
-    cfg: {studyMin: 120, general: 70, topicMin: 1, wake: 540, hard: 1200, sleep: 1425, testApp: '', usual: {M: [600, 870], T: [960, 1260]}},
+    cfg: {studyEvery: 120, studyMin: 120, general: 70, topicMin: 1, wake: 540, hard: 1200, sleep: 1425, testApp: '', usual: {M: [600, 870], T: [960, 1260]}},
     shifts: {}, custom: {}, manual: {week: '', topics: ''}, quota: {}, moved: {}, extra: {}, failShown: '',
     gym: {weeks: {}, log: {}, sets: {}, kg: {}, choice: {}, pulls: [], runs: []}};
 }
@@ -531,6 +531,8 @@ function wordsFor(S, today, tests, soft) {
     pinTitle: 'Pendiente hoy: {n}', pinText: st.pending ? tip : WORDS.pinText, nagText: 'Pendiente hoy: {n}. ' + (st.pending ? tip : 'Tests obligatorios.'),
     alarmText: 'Te quedan cosas por hacer hoy. El 26 de septiembre no espera.'});
 }
+/* Horas del aviso de teoría: cada cierto rato entre las 10:00 y las 21:00. */
+const studyTimes = every => Array.from({length: Math.floor(11 * 60 / every) + 1}, (_, i) => 10 * 60 + i * every);
 // soft: el APK sabe avisar de la teoría aparte, sin pantalla completa.
 function buildPlan(S, today, events, gymNames, soft) {
   const days = {};
@@ -547,7 +549,7 @@ function buildPlan(S, today, events, gymNames, soft) {
   const f = fails(S, today, events);
   if (days[today]) days[today].fail = pending(S, today, today, events) ? failMessage(f[0] + 1, f[1] + 1) || WORDS.failText : 'Ayer no llegaste a tus horas de estudio. Hoy, a por ellas.';
   return {wake: S.cfg.wake, hard: S.cfg.hard, sleep: S.cfg.sleep, testApp: S.cfg.testApp, start: S.start, end: END,
-    def: (soft ? 1 : 2) + S.cfg.topicMin, studyAt: [12 * 60, 17 * 60, 20 * 60], bed: 22 * 60 + 30, streak: streak(S, today, events), words: wordsFor(S, today, pending(S, today, today, events), soft), keywords: KEYWORDS, days: days};
+    def: (soft ? 1 : 2) + S.cfg.topicMin, studyAt: studyTimes(S.cfg.studyEvery || 120), bed: 22 * 60 + 30, streak: streak(S, today, events), words: wordsFor(S, today, pending(S, today, today, events), soft), keywords: KEYWORDS, days: days};
 }
 const R = {bedReview, studyState, wordsFor, resetPruebas, dropExtra, PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
 if (typeof module !== 'undefined') { module.exports = R; return; }
@@ -689,7 +691,7 @@ function screenAjustes() {
     perm(p.calendar, 'Calendario', 'calendar') + (p.exact ? '' : perm(false, 'Alarmas exactas', 'exact')) + (p.fullscreen ? '' : perm(false, 'Pantalla completa', 'fullscreen')) +
     '<div class="so" style="margin-top:8px">No pide batería ni se queda abierta en segundo plano.</div>') +
     card('<h2>Horarios de aviso</h2>' + btn('Empiezo a avisar: ' + hm(c.wake), 'time', 'wake') + btn('Modo duro (alarma): ' + hm(c.hard), 'time', 'hard') + btn('Silencio: ' + hm(c.sleep), 'time', 'sleep')) +
-    card('<h2>Exigencia</h2>' + btn('General: ' + c.general + ' preguntas', 'general') + btn('Mínimo de tests de 50 al día: ' + c.topicMin, 'min') + btn('Mínimo de estudio al día: ' + c.studyMin / 60 + ' h', 'studyGoal') + btn(c.testApp ? 'App de tests: ' + esc(p.testAppName) : 'Elegir mi app de tests', 'apps')) +
+    card('<h2>Exigencia</h2>' + btn('General: ' + c.general + ' preguntas', 'general') + btn('Mínimo de tests de 50 al día: ' + c.topicMin, 'min') + btn('Mínimo de estudio al día: ' + c.studyMin / 60 + ' h', 'studyGoal') + btn('Aviso de teoría: cada ' + c.studyEvery / 60 + ' h', 'studyEvery') + btn(c.testApp ? 'App de tests: ' + esc(p.testAppName) : 'Elegir mi app de tests', 'apps')) +
     card(`<h2>Versión ${window.APP_V}</h2><div class="so">Las mejoras llegan solas al abrir la app.</div>` + btn('Buscar mejoras ahora', 'update')) +
     card('<h2>Copia y pruebas</h2>' + btn('Probar la alarma', 'alarm') + btn('Copiar mis datos', 'copy') + btn('Recuperar datos', 'restore'));
 }
@@ -1035,6 +1037,7 @@ Object.assign(acts, {
     s.querySelector('#ok').onclick = () => add_(parseInt(val(s, 'mi'), 10));
     s.querySelector('#no').onclick = close;
   }),
+  studyEvery: () => { S.cfg.studyEvery = {60: 120, 120: 180, 180: 60}[S.cfg.studyEvery] || 120; changed(); },
   studyGoal: () => { S.cfg.studyMin = {60: 90, 90: 120, 120: 180, 180: 60}[S.cfg.studyMin] || 120; changed(); },
   topic: v => { view = 'study'; tab = 1; open_ = +v; render(); window.scrollTo(0, 0); },
   on: v => { S.topics[v] = Object.assign({}, topic(S, +v), {on: !topic(S, +v).on}); changed(); },
