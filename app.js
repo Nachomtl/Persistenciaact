@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 11;
+window_.APP_V = 12;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -518,18 +518,15 @@ function bedReview(S, d) {
   return 'Antes de irte a la cama repasa los fallos' + (temas.length ? ' y dale una lectura al ' + (temas.length > 1 ? 'temas ' : 'tema ') + temas.join(', ') : '') + '. Importante.';
 }
 /* Textos de los avisos según lo que falta hoy. */
-function wordsFor(S, today, tests, soft) {
+function wordsFor(S, today, soft) {
   const st = studyState(S, today), due = st.review.filter(r => r.left > 0).map(r => r.tema);
-  const tip = due.length ? 'Repasa ' + (due.length > 1 ? 'los temas ' : 'el tema ') + due.join(', ') + ', mínimo 1 h.' : 'Mínimo ' + st.goal / 60 + ' h de estudio al día.';
-  const study = ['Venga, una horita de estudio.', tip, '¿Y el repaso? Siéntate un rato.'];
-  const mix = l => soft || !st.pending ? l : tests ? l.concat(study) : study;
+  const tip = due.length ? 'Repasa ' + (due.length > 1 ? 'los temas ' : 'el tema ') + due.join(', ') + ', mínimo 1 h.' : 'Te quedan ' + hours(Math.max(0, st.goal - st.done)) + ' de estudio hoy.';
   const unchecked = S.exams.some(e => e.d === today && e.t < 2 && !e.r) ? '¿De verdad que has corregido? Repasa los fallos y márcalo.' : '';
-  if (soft) return Object.assign({}, WORDS, {nagText: unchecked || WORDS.nagText, pinText: unchecked || WORDS.pinText,
-    studyTitle: 'Un rato de teoría', studyText: due.length ? tip : 'Te quedan ' + hours(Math.max(0, st.goal - st.done)) + ' de estudio hoy.',
-    bedTitle: 'Antes de dormir'});
-  return Object.assign({}, WORDS, {soft: mix(WORDS.soft), mid: mix(WORDS.mid), hard: mix(WORDS.hard),
-    pinTitle: 'Pendiente hoy: {n}', pinText: st.pending ? tip : WORDS.pinText, nagText: 'Pendiente hoy: {n}. ' + (st.pending ? tip : 'Tests obligatorios.'),
-    alarmText: 'Te quedan cosas por hacer hoy. El 26 de septiembre no espera.'});
+  const w = Object.assign({}, WORDS, {nagText: unchecked || WORDS.nagText, pinText: unchecked || WORDS.pinText,
+    studyTitle: 'Un rato de teoría', studyText: tip, bedTitle: 'Antes de dormir'});
+  // El APK anterior no tiene aviso de teoría: se usa el de las 13:00 y las 18:00, que se puede quitar.
+  if (!soft && st.pending) { w.extraTitle = w.studyTitle; w.extraText = tip; }
+  return w;
 }
 /* Horas del aviso de teoría: cada cierto rato entre las 10:00 y las 21:00. */
 const studyTimes = every => Array.from({length: Math.floor(11 * 60 / every) + 1}, (_, i) => 10 * 60 + i * every);
@@ -541,7 +538,7 @@ function buildPlan(S, today, events, gymNames, soft) {
     if (d > END) break;
     const w = monday(d), week = S.gym.weeks[w] || {};
     const gym = Object.keys(week).filter(t => week[t] === dow(d) && !S.gym.log[w + '|' + t]).map(t => (gymNames || {})[t] || t).join(' y ');
-    days[d] = {p: pending(S, d, today, events) + (soft ? 0 : d === today ? +studyState(S, d).pending : +!isOff(S, d)),
+    days[d] = {p: pending(S, d, today, events),   // lo fijo e insistente: solo tests
       study: d === today ? studyState(S, d).pending : !isOff(S, d), review: d === today ? bedReview(S, d) : '', off: isOff(S, d), free: S.shifts[d] === 'L', shift: shiftOf(S, d) || null,
       x: S.exams.some(e => e.d === d && e.t === 2), gym: gym,
       label: rest(d) ? 'Hoy se descansa' : S.moved[d] ? 'Hoy aplazado' : ''};
@@ -549,7 +546,7 @@ function buildPlan(S, today, events, gymNames, soft) {
   const f = fails(S, today, events);
   if (days[today]) days[today].fail = pending(S, today, today, events) ? failMessage(f[0] + 1, f[1] + 1) || WORDS.failText : 'Ayer no llegaste a tus horas de estudio. Hoy, a por ellas.';
   return {wake: S.cfg.wake, hard: S.cfg.hard, sleep: S.cfg.sleep, testApp: S.cfg.testApp, start: S.start, end: END,
-    def: (soft ? 1 : 2) + S.cfg.topicMin, studyAt: studyTimes(S.cfg.studyEvery || 120), bed: 22 * 60 + 30, streak: streak(S, today, events), words: wordsFor(S, today, pending(S, today, today, events), soft), keywords: KEYWORDS, days: days};
+    def: 1 + S.cfg.topicMin, studyAt: studyTimes(S.cfg.studyEvery || 120), bed: 22 * 60 + 30, streak: streak(S, today, events), words: wordsFor(S, today, soft), keywords: KEYWORDS, days: days};
 }
 const R = {bedReview, studyState, wordsFor, resetPruebas, dropExtra, PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
 if (typeof module !== 'undefined') { module.exports = R; return; }

@@ -1,5 +1,5 @@
 {
- "v": 11,
- "sig": "MEUCIEYj/esnY+teIIZyAOANMPnrX+JX3Q3Ul9QRA2Df2AkxAiEA7GKzklRJOL+5A8/MW2U3dRzrWqIxwHMGZeV4MYbuq7Y=",
- "notes": "El aviso de teoría sale cada 2 horas y puedes cambiarlo en Ajustes."
+ "v": 12,
+ "sig": "MEQCID95uPGughTaQLyE3HNz9fBfWkhWDn1Ck3HmHCKGBqVIAiAYh6HWBjK8SWFrUkmUKzTapBxnepgY0GvWKlwKz4/PEw==",
+ "notes": "El estudio ya no sale en el aviso fijo: ese queda solo para los tests."
 }
