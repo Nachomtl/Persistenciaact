@@ -1,5 +1,5 @@
 {
- "v": 8,
- "sig": "MEUCIQDvn1Dwp2J/gwNeUmGDAWy742JArS75UJ/L3d1alEaG6QIgJUG4IlB9jr5QsP+aZjr5bDIe4jXN2xmwOBVeFyuRn0c=",
- "notes": "Los temas de la semana salen solo de tu planificación. Si no tienes ninguno, eliges del 1 al 45."
+ "v": 9,
+ "sig": "MEUCIAzOZ3WrLaxlCxhLQQ3Vd5NcMd7JilkUCZPX0XuaZRTcAiEA6YKAlMoE5IsuHuEykVp4WSgPGKx2FASmh+14+xucgv0=",
+ "notes": "Ahora te pide un mínimo de 2 h de estudio al día y repasar 1 h el tema del que hagas test, con avisos."
 }

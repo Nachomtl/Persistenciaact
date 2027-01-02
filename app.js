@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 8;
+window_.APP_V = 9;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -327,7 +327,7 @@ function phrase(d) {
 /* ---------- reglas de tests ---------- */
 function fresh(today) {
   return {v: 1, start: today, exams: [], study: [], topics: {}, timer: null, diary: {},
-    cfg: {general: 70, topicMin: 1, wake: 540, hard: 1200, sleep: 1425, testApp: '', usual: {M: [600, 870], T: [960, 1260]}},
+    cfg: {studyMin: 120, general: 70, topicMin: 1, wake: 540, hard: 1200, sleep: 1425, testApp: '', usual: {M: [600, 870], T: [960, 1260]}},
     shifts: {}, custom: {}, manual: {week: '', topics: ''}, quota: {}, moved: {}, extra: {}, failShown: '',
     gym: {weeks: {}, log: {}, sets: {}, kg: {}, choice: {}, pulls: [], runs: []}};
 }
@@ -496,6 +496,30 @@ function shiftOf(S, d) {
   return k === 'M' || k === 'T' ? S.cfg.usual[k] : k === 'O' ? S.custom[d] : null;
 }
 /* Lo que necesita el móvil para avisarte aunque no abras la app (45 días). */
+/* Estudio del día: un mínimo de horas y 1 h de repaso de cada tema del que hagas test. No cuenta para puntos ni rachas. */
+function studyState(S, d) {
+  const goal = S.cfg.studyMin || 120, done = studyMin(S, d, d), topics = new Set();
+  for (const e of S.exams.filter(x => x.d === d)) {
+    if (e.tema > 0) topics.add(e.tema);
+    else if (e.t === 1 && S.pick && S.pick.d === d) S.pick.temas.forEach(n => topics.add(n));
+  }
+  const review = [...topics].map(n => {
+    const min = S.study.filter(x => x.d === d && x.tema === n).reduce((a, x) => a + x.min, 0);
+    return {tema: n, min: min, left: Math.max(0, 60 - min)};
+  });
+  const skip = isOff(S, d) || S.studySkip === d;
+  return {goal: goal, done: done, review: review, skip: skip, pending: !skip && (done < goal || review.some(r => r.left > 0))};
+}
+/* Textos de los avisos según lo que falta hoy. */
+function wordsFor(S, today, tests) {
+  const st = studyState(S, today), due = st.review.filter(r => r.left > 0).map(r => r.tema);
+  const tip = due.length ? 'Repasa ' + (due.length > 1 ? 'los temas ' : 'el tema ') + due.join(', ') + ', mínimo 1 h.' : 'Mínimo ' + st.goal / 60 + ' h de estudio al día.';
+  const study = ['Venga, una horita de estudio.', tip, '¿Y el repaso? Siéntate un rato.'];
+  const mix = l => !st.pending ? l : tests ? l.concat(study) : study;
+  return Object.assign({}, WORDS, {soft: mix(WORDS.soft), mid: mix(WORDS.mid), hard: mix(WORDS.hard),
+    pinTitle: 'Pendiente hoy: {n}', pinText: st.pending ? tip : WORDS.pinText, nagText: 'Pendiente hoy: {n}. ' + (st.pending ? tip : 'Tests obligatorios.'),
+    alarmText: 'Te quedan cosas por hacer hoy. El 26 de septiembre no espera.'});
+}
 function buildPlan(S, today, events, gymNames) {
   const days = {};
   for (let i = 0; i <= 45; i++) {
@@ -503,16 +527,16 @@ function buildPlan(S, today, events, gymNames) {
     if (d > END) break;
     const w = monday(d), week = S.gym.weeks[w] || {};
     const gym = Object.keys(week).filter(t => week[t] === dow(d) && !S.gym.log[w + '|' + t]).map(t => (gymNames || {})[t] || t).join(' y ');
-    days[d] = {p: pending(S, d, today, events), off: isOff(S, d), free: S.shifts[d] === 'L', shift: shiftOf(S, d) || null,
+    days[d] = {p: pending(S, d, today, events) + (d === today ? +studyState(S, d).pending : +!isOff(S, d)), off: isOff(S, d), free: S.shifts[d] === 'L', shift: shiftOf(S, d) || null,
       x: S.exams.some(e => e.d === d && e.t === 2), gym: gym,
       label: rest(d) ? 'Hoy se descansa' : S.moved[d] ? 'Hoy aplazado' : ''};
   }
   const f = fails(S, today, events);
-  if (days[today]) days[today].fail = failMessage(f[0] + 1, f[1] + 1) || WORDS.failText;
+  if (days[today]) days[today].fail = pending(S, today, today, events) ? failMessage(f[0] + 1, f[1] + 1) || WORDS.failText : 'Ayer no llegaste a tus horas de estudio. Hoy, a por ellas.';
   return {wake: S.cfg.wake, hard: S.cfg.hard, sleep: S.cfg.sleep, testApp: S.cfg.testApp, start: S.start, end: END,
-    def: 1 + S.cfg.topicMin, streak: streak(S, today, events), words: WORDS, keywords: KEYWORDS, days: days};
+    def: 2 + S.cfg.topicMin, streak: streak(S, today, events), words: wordsFor(S, today, pending(S, today, today, events)), keywords: KEYWORDS, days: days};
 }
-const R = {resetPruebas, dropExtra, PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
+const R = {studyState, wordsFor, resetPruebas, dropExtra, PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
 if (typeof module !== 'undefined') { module.exports = R; return; }
 
 /* ---------- pantalla: base ---------- */
@@ -638,7 +662,7 @@ function screenHome() {
   else if (S.moved[add(d, -1)]) h += card('<b class="am">Ayer aplazaste. Tranquilo.</b><div class="so">Hoy toca hacerlo un poco mejor.</div>');
   if (!p.notifications || !p.overlay) h += card('<b class="am">Faltan permisos: así no puedo darte la lata.</b>' + btn('Activarlos', 'go', 'ajustes', 'p'));
   h += door('tests', '📝', 'Tests', rest(d) ? 'Hoy se descansa' : S.moved[d] ? 'Hoy aplazado' : n ? 'Te faltan ' + n : 'Hoy hecho ✔', '#ff5a36');
-  h += door('study', '📚', 'Estudio', 'Hoy ' + hours(today) + (med == null ? '' : ' · nota ' + fmt(med) + ' de 7,50'), '#7c9cff');
+  h += door('study', '📚', 'Estudio', 'Hoy ' + hours(today) + ' de ' + S.cfg.studyMin / 60 + ' h' + (med == null ? '' : ' · nota ' + fmt(med) + ' de 7,50'), '#7c9cff');
   h += door('gym', '💪', 'Gimnasio', gym.length ? 'Hoy: ' + gym.join(' y ') : 'Ver mi semana', '#f2c14e');
   h += door('camino', '🎯', 'Mi camino', 'Puntitos, curva y logros', '#3ddc84');
   h += card('<h2>Hoy trabajo de…</h2>' + seg(d) + (dayEvents(d) ? `<div class="so">Calendario: ${dayEvents(d)}</div>` : '') + btn('Todos mis horarios', 'go', 'turnos'));
@@ -652,7 +676,7 @@ function screenAjustes() {
     perm(p.calendar, 'Calendario', 'calendar') + (p.exact ? '' : perm(false, 'Alarmas exactas', 'exact')) + (p.fullscreen ? '' : perm(false, 'Pantalla completa', 'fullscreen')) +
     '<div class="so" style="margin-top:8px">No pide batería ni se queda abierta en segundo plano.</div>') +
     card('<h2>Horarios de aviso</h2>' + btn('Empiezo a avisar: ' + hm(c.wake), 'time', 'wake') + btn('Modo duro (alarma): ' + hm(c.hard), 'time', 'hard') + btn('Silencio: ' + hm(c.sleep), 'time', 'sleep')) +
-    card('<h2>Exigencia</h2>' + btn('General: ' + c.general + ' preguntas', 'general') + btn('Mínimo de tests de 50 al día: ' + c.topicMin, 'min') + btn(c.testApp ? 'App de tests: ' + esc(p.testAppName) : 'Elegir mi app de tests', 'apps')) +
+    card('<h2>Exigencia</h2>' + btn('General: ' + c.general + ' preguntas', 'general') + btn('Mínimo de tests de 50 al día: ' + c.topicMin, 'min') + btn('Mínimo de estudio al día: ' + c.studyMin / 60 + ' h', 'studyGoal') + btn(c.testApp ? 'App de tests: ' + esc(p.testAppName) : 'Elegir mi app de tests', 'apps')) +
     card(`<h2>Versión ${window.APP_V}</h2><div class="so">Las mejoras llegan solas al abrir la app.</div>` + btn('Buscar mejoras ahora', 'update')) +
     card('<h2>Copia y pruebas</h2>' + btn('Probar la alarma', 'alarm') + btn('Copiar mis datos', 'copy') + btn('Recuperar datos', 'restore'));
 }
@@ -697,6 +721,7 @@ function screenHoy() {
     if (next.length) h += card(`<div class="so">La semana que viene</div><b>${temasText(next)}</b>`);
     h += btn('Corregir los temas de la semana', 'weekTopics');
   }
+  h += studyCard(d);
   h += card(`<h2>Apuntar cualquier test</h2><div class="so">${off ? 'Hoy no te exige nada: es para guiarte.' : 'Cuando quieras y con las preguntas que sean.'}</div>` + btn('Apuntar general', 'add', '0') + btn('Apuntar de un tema', 'add', '1'));
   h += btn('Apuntar extra (InnoTest / personalizado)', 'add', '2');
   if (day.length) h += card('<h2>Apuntado hoy</h2>' + day.map(e => examLine(e, true)).join(''));
@@ -762,7 +787,7 @@ function addExam(type, tema) {
       S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off || n < min || when < d, src: val(s, 'src'), tema: num, f: '', nom: val(s, 'nom'),
         temas: s.querySelector('#nt') ? Math.max(0, Math.min(45, parseInt(val(s, 'nt'), 10) || 0)) : 0});
       close(); changed();
-      if (t < 2 && !off && when === d) note('Apuntado', n < min ? 'Cuenta para tu media. Como obligatorio hacen falta ' + min + ' preguntas.' : 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
+      if (t < 2 && !off && when === d) note('Apuntado', (n < min ? 'Cuenta para tu media. Como obligatorio hacen falta ' + min + ' preguntas.' : 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.') + (num ? '\nY después, mínimo 1 hora del tema ' + num + '.' : ''));
     };
   });
 }
@@ -889,6 +914,19 @@ function chart(values) {
     `<polyline fill="none" stroke="#7c9cff" stroke-width="3" points="${values.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>` +
     values.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${tone(v)}"/>`).join('') + '</svg><div class="so">La línea verde es tu 7,5.</div>';
 }
+const temaName = n => +n ? 'Tema ' + n : 'Repaso general';
+function studyCard(d) {
+  const st = studyState(S, d), h = m => m % 60 ? hours(m) : m / 60 + ' h';
+  let c = `<h2 class="${st.pending ? '' : 'ok'}">${st.pending ? '○' : '✔'} Estudio de hoy</h2><div>${hours(st.done)} de ${h(st.goal)}</div><div class="bar"><div style="width:${Math.min(100, st.done / st.goal * 100)}%"></div></div>`;
+  if (S.timer) c += `<div class="ac" style="margin-top:10px">Cronómetro · ${temaName(S.timer.tema)} · ${hours(timerMin())}</div>` + btn('Parar y guardar', 'stop', '', 'p');
+  c += st.review.map(r => r.left > 0 ? `<div style="margin-top:14px"><b>Repasa el tema ${r.tema}</b><div class="so">Llevas ${r.min} min de 60</div></div>` +
+    (S.timer ? '' : btn('▶ Empezar cronómetro', 'start', r.tema, 'p')) + btn('+30 min', 'quick', r.tema + ',30') + btn('+1 hora', 'quick', r.tema + ',60')
+    : `<div class="ok" style="margin-top:10px">✔ Tema ${r.tema} repasado</div>`).join('');
+  c += btn('Apuntar horas', 'log');
+  if (!isOff(S, d) && st.pending) c += btn('Hoy no puedo estudiar', 'noStudy', '', 'sm');
+  if (S.studySkip === d) c += '<div class="so">Hoy no te aviso del estudio. Mañana, a por ello.</div>' + btn('Al final sí puedo', 'yesStudy', '', 'sm');
+  return card(c);
+}
 function screenProgreso() {
   const d = T(), med = mean(S.exams), week = studyMin(S, monday(d), add(monday(d), 6)), l = mine();
   const sorted = S.exams.slice().sort((a, b) => a.id - b.id);
@@ -896,7 +934,7 @@ function screenProgreso() {
     `<div class="bar"><div style="width:${med == null ? 0 : med * 10}%;background:${med == null ? '#333' : tone(med)}"></div></div>` +
     (med == null ? '<div class="so">Apunta tu primer test.</div>' : med >= TARGET ? '<div class="ok">Estás en objetivo. Que no baje.</div>' :
       `<div>Te faltan <b>${fmt(TARGET - med)}</b> puntos.</div><div class="so">Si en tus próximos 10 tests sacas de media <b>${needed(S, 10) <= 10 ? fmt(needed(S, 10)) : 'un 10'}</b>, ${needed(S, 10) <= 10 ? 'llegas al 7,5' : 'te acercas mucho al 7,5'}.</div>`));
-  if (S.timer) h += card(`<h2 class="ac">Cronómetro en marcha · tema ${S.timer.tema}</h2><div>Llevas ${hours(timerMin())}</div>` + btn('Parar y guardar', 'stop', '', 'p'));
+  h += studyCard(d);
   h += card(`<div class="row"><span><div class="so">Hoy</div><b style="font-size:22px">${hours(studyMin(S, d, d))}</b></span><span><div class="so">Esta semana</div><b style="font-size:22px">${hours(week)}</b></span><span><div class="so">Total</div><b style="font-size:22px">${hours(S.study.reduce((s, x) => s + x.min, 0))}</b></span></div>` +
     '<div class="row" style="align-items:flex-end;margin-top:12px;height:74px">' + [0,1,2,3,4,5,6].map(i => {
       const x = add(monday(d), i), m = studyMin(S, x, x), top = Math.max(60, ...[0,1,2,3,4,5,6].map(j => studyMin(S, add(monday(d), j), add(monday(d), j))));
@@ -956,7 +994,7 @@ function screenDiario() {
     S.study.filter(e => e.d === x).forEach(e => by[e.tema] = (by[e.tema] || 0) + e.min);
     h += card(`<div class="row"><h2>${nice(x)}</h2>${btn('✎', 'diary', x, 'sm')}</div>` +
       `<div class="so">${hours(min)} de estudio · ${ex.length} tests${ex.length ? ' · media ' + fmt(mean(ex)) : ''}</div>` +
-      Object.entries(by).map(([n, m]) => `<div class="so">Tema ${n}: ${hours(m)}</div>`).join('') +
+      Object.entries(by).map(([n, m]) => `<div class="so">${temaName(n)}: ${hours(m)}</div>`).join('') +
       (S.diary[x] ? `<div style="margin-top:6px">${esc(S.diary[x])}</div>` : ''));
   });
   return h;
@@ -970,6 +1008,19 @@ function stopTimer() {
   return m;
 }
 Object.assign(acts, {
+  quick: v => { const [n, m] = v.split(',').map(Number); addStudy(n, m, T()); changed(); },
+  noStudy: () => { S.studySkip = T(); changed(); note('No pasa nada', 'Mañana, a por algo mejor.'); },
+  yesStudy: () => { delete S.studySkip; changed(); },
+  log: () => sheet('<h2>¿Cuánto has estudiado?</h2><div class="so">Tema</div><select id="te"><option value="0">Repaso general / varios</option>' +
+    Array.from({length: 45}, (_, i) => `<option value="${i + 1}">Tema ${i + 1}</option>`).join('') + '</select>' +
+    [['30 min', 30], ['1 hora', 60], ['1 h 30', 90], ['2 horas', 120]].map(x => `<button data-m="${x[1]}">${x[0]}</button>`).join('') +
+    '<div class="so" style="margin-top:8px">U otros minutos</div><input id="mi" type="number" inputmode="numeric"><button class="p" id="ok">Guardar esos minutos</button><button id="no">Cancelar</button>', s => {
+    const add_ = m => { if (!(m > 0 && m <= 960)) return; addStudy(+val(s, 'te'), m, T()); close(); changed(); };
+    s.querySelectorAll('[data-m]').forEach(b => b.onclick = () => add_(+b.dataset.m));
+    s.querySelector('#ok').onclick = () => add_(parseInt(val(s, 'mi'), 10));
+    s.querySelector('#no').onclick = close;
+  }),
+  studyGoal: () => { S.cfg.studyMin = {60: 90, 90: 120, 120: 180, 180: 60}[S.cfg.studyMin] || 120; changed(); },
   topic: v => { view = 'study'; tab = 1; open_ = +v; render(); window.scrollTo(0, 0); },
   on: v => { S.topics[v] = Object.assign({}, topic(S, +v), {on: !topic(S, +v).on}); changed(); },
   pickTopics: () => sheet('<h2>¿Qué temas llevas?</h2><div class="temas">' + Array.from({length: 45}, (_, i) => `<button data-n="${i + 1}" class="${topic(S, i + 1).on ? 'p' : ''}">${i + 1}</button>`).join('') + '</div><button class="p" id="ok">Listo</button>', s => {
