@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 5;
+window_.APP_V = 6;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -428,6 +428,27 @@ function undoMoves(S, today) {
   });
 }
 const done = (S, d, today, events) => pending(S, d, today, events) === 0;
+/* Pedido el 2 de enero de 2027: fuera las pruebas (se queda el test del 4) y lo aplazado. Una sola vez.
+   Lo borrado queda guardado en S.backup. Estudio, gimnasio y horarios no se tocan. */
+function resetPruebas(S, today) {
+  if (S.reset1) return null;
+  S.reset1 = true;
+  const CUT = Date.parse('2027-01-02T13:10:00+01:00');
+  if (S.start > '2027-01-02') return null;
+  const four = e => e.s >= 4 && e.s < 5, found = S.exams.some(e => e.id < CUT && four(e));
+  if (found) {
+    S.backup = S.exams.filter(e => e.id < CUT && !four(e));
+    S.exams = S.exams.filter(e => e.id >= CUT || four(e));
+  }
+  S.moved = {}; S.extra = {}; S.quota = {}; S.start = today; S.failShown = today;
+  return found ? 'ok' : 'nofound';
+}
+/* Quitar los exámenes extra que un aplazamiento puso en un día. */
+function dropExtra(S, day) {
+  delete S.extra[day];
+  delete S.quota[day];
+  for (const m in S.moved) S.moved[m] = S.moved[m].filter(x => x[0] !== day);
+}
 function streak(S, today, events) {
   let n = !isOff(S, today) && done(S, today, today, events) ? 1 : 0;
   for (let d = add(today, -1); d >= S.start; d = add(d, -1)) {
@@ -489,7 +510,7 @@ function buildPlan(S, today, events, gymNames) {
   return {wake: S.cfg.wake, hard: S.cfg.hard, sleep: S.cfg.sleep, testApp: S.cfg.testApp, start: S.start, end: END,
     def: 1 + S.cfg.topicMin, streak: streak(S, today, events), words: WORDS, keywords: KEYWORDS, days: days};
 }
-const R = {PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
+const R = {resetPruebas, dropExtra, PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
 if (typeof module !== 'undefined') { module.exports = R; return; }
 
 /* ---------- pantalla: base ---------- */
@@ -652,6 +673,7 @@ function screenHoy() {
   if (n && S.cfg.testApp) h += btn('Voy a hacerlo', 'open', '', 'p');
   if (n) h += btn('Hoy no puedo', 'cant') + btn('Necesito el móvil (15 min)', 'busy');
   if (Object.keys(S.moved).some(x => x >= d)) h += btn('Al final sí puedo (deshacer)', 'undo');
+  if (Object.keys(S.extra).some(x => x >= d && S.extra[x][0] + S.extra[x][1])) h += btn('Corregir lo aplazado', 'fix');
   h += '</div>';
   if (!off) {
     const g = day.filter(e => isGeneral(e, q)).length, t = day.filter(isTopic).length;
@@ -711,20 +733,20 @@ function addExam(type, tema) {
     `<div class="so" style="margin-top:8px">Dónde lo has hecho</div><select id="src"><option value="plat">Plataforma</option><option value="inno">InnoTest</option><option value="otro">Otro / personalizado</option></select>` +
     (type && !tema ? `<div class="so" style="margin-top:8px">Número de tema (0 = varios)</div><input id="t" type="number" inputmode="numeric" value="${topics[0] || 0}">` : '') +
     (!tema ? '<div class="so" style="margin-top:8px">¿Cuántos temas entraban? (opcional)</div><input id="nt" type="number" inputmode="numeric" placeholder="Ej. 20">' : '') +
-    (free ? `<div class="so" style="margin-top:8px">Fecha</div><input id="d" type="date" value="${d}" max="${d}">` : '') +
+    `<div class="so" style="margin-top:8px">Fecha (cámbiala si lo hiciste otro día)</div><input id="d" type="date" value="${d}" max="${d}">` +
     '<div class="so red" id="err"></div><button class="p" id="ok">Guardar</button><button id="no">Cancelar</button>', s => {
     s.querySelector('#no').onclick = close;
     s.querySelector('#ok').onclick = () => {
       const score = parseFloat(val(s, 's').replace(',', '.')), n = parseInt(val(s, 'n'), 10);
       const err = !(score >= 0 && score <= 10) ? 'La nota va de 0 a 10' : !(n >= 1) ? 'Pon el número de preguntas' : '';
       if (err) return s.querySelector('#err').textContent = err;
-      const num = tema || (type ? parseInt(val(s, 't'), 10) || 0 : 0), when = free ? val(s, 'd') || d : d;
+      const num = tema || (type ? parseInt(val(s, 't'), 10) || 0 : 0), when = val(s, 'd') && val(s, 'd') < d ? val(s, 'd') : d;
       // Un test de 50 de un tema de la semana apuntado desde Estudio cuenta como el obligatorio.
       const t = free && tema && n >= 50 && when === d && topics.includes(num) && pending(S, d, d, events) ? 1 : type;
-      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off || n < min, src: val(s, 'src'), tema: num, f: '', nom: val(s, 'nom'),
+      S.exams.push({id: Date.now(), d: when, t: t, q: n, s: score, r: t === 2 || off || n < min || when < d, src: val(s, 'src'), tema: num, f: '', nom: val(s, 'nom'),
         temas: s.querySelector('#nt') ? Math.max(0, Math.min(45, parseInt(val(s, 'nt'), 10) || 0)) : 0});
       close(); changed();
-      if (t < 2 && !off) note('Apuntado', n < min ? 'Cuenta para tu media. Como obligatorio hacen falta ' + min + ' preguntas.' : 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
+      if (t < 2 && !off && when === d) note('Apuntado', n < min ? 'Cuenta para tu media. Como obligatorio hacen falta ' + min + ' preguntas.' : 'Ahora repasa los fallos. En 5 minutos podrás confirmarlo y contará.');
     };
   });
 }
@@ -750,6 +772,15 @@ Object.assign(acts, {
     S.cfg.usual[k] = [a, b]; close(); changed();
   }),
   undo: () => { undoMoves(S, T()); changed(); },
+  fix: () => {
+    const d = T(), days = Object.keys(S.extra).filter(x => x >= d && S.extra[x][0] + S.extra[x][1]).sort();
+    sheet('<h2>Exámenes añadidos por aplazar</h2><div class="so">Toca el día para quitar los suyos.</div>' + days.map(x =>
+      `<button data-x="${x}">Quitar ${x === d ? 'hoy' : nice(x)}: ${S.extra[x][0] ? '+' + S.extra[x][0] + ' general ' : ''}${S.extra[x][1] ? '+' + S.extra[x][1] + ' de 50' : ''}</button>`).join('') +
+      '<button id="no">Cerrar</button>', s => {
+      s.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { dropExtra(S, b.dataset.x); close(); changed(); });
+      s.querySelector('#no').onclick = close;
+    });
+  },
   cant: () => {
     const d = T();
     if (isOff(S, d) || !pending(S, d, d, events)) return;
@@ -1289,7 +1320,10 @@ window.appBack = () => {
 const style = document.createElement('style');
 style.textContent = css;
 document.head.appendChild(style);
-load(); save(); render(); showFail();
+load();
+const reset = resetPruebas(S, T());
+save(); render(); showFail();
+if (reset) setTimeout(() => note(reset === 'ok' ? 'Empiezas de cero' : 'Aplazados quitados', reset === 'ok' ? 'He dejado solo tu test del 4. Estudio, gimnasio y horarios siguen igual.' : 'No he encontrado el test del 4, así que no he borrado ningún test.'), 1800);
 const splash = document.createElement('div');
 splash.id = 'splash';
 splash.innerHTML = `<div class="big ac" style="font-size:72px">${daysLeft(T())}</div><h2 style="margin-top:8px">días para tu objetivo</h2><div class="so">Hoy también.</div>`;
