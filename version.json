@@ -1,5 +1,5 @@
 {
- "v": 9,
- "sig": "MEUCIAzOZ3WrLaxlCxhLQQ3Vd5NcMd7JilkUCZPX0XuaZRTcAiEA6YKAlMoE5IsuHuEykVp4WSgPGKx2FASmh+14+xucgv0=",
- "notes": "Ahora te pide un mínimo de 2 h de estudio al día y repasar 1 h el tema del que hagas test, con avisos."
+ "v": 10,
+ "sig": "MEUCIA0yQOv9vTo/GvZu0+k4SGyrii565zxuT/sNZ6PWCxtnAiEA0VnQ2+iI72E4u4/tMBkqa4UhwSUyFMQmfXvnWh5GpoE=",
+ "notes": "Con menos de un 7 te recuerda repasar antes de dormir. La teoría avisa aparte, sin pantalla completa (con el APK nuevo)."
 }

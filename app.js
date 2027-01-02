@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 9;
+window_.APP_V = 10;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -510,33 +510,46 @@ function studyState(S, d) {
   const skip = isOff(S, d) || S.studySkip === d;
   return {goal: goal, done: done, review: review, skip: skip, pending: !skip && (done < goal || review.some(r => r.left > 0))};
 }
+/* Con menos de un 7, recordatorio antes de dormir. */
+function bedReview(S, d) {
+  const low = S.exams.filter(e => e.d === d && e.s < 7);
+  if (!low.length || S.bedDone === d) return '';
+  const temas = [...new Set(low.map(e => e.tema).filter(Boolean))];
+  return 'Antes de irte a la cama repasa los fallos' + (temas.length ? ' y dale una lectura al ' + (temas.length > 1 ? 'temas ' : 'tema ') + temas.join(', ') : '') + '. Importante.';
+}
 /* Textos de los avisos según lo que falta hoy. */
-function wordsFor(S, today, tests) {
+function wordsFor(S, today, tests, soft) {
   const st = studyState(S, today), due = st.review.filter(r => r.left > 0).map(r => r.tema);
   const tip = due.length ? 'Repasa ' + (due.length > 1 ? 'los temas ' : 'el tema ') + due.join(', ') + ', mínimo 1 h.' : 'Mínimo ' + st.goal / 60 + ' h de estudio al día.';
   const study = ['Venga, una horita de estudio.', tip, '¿Y el repaso? Siéntate un rato.'];
-  const mix = l => !st.pending ? l : tests ? l.concat(study) : study;
+  const mix = l => soft || !st.pending ? l : tests ? l.concat(study) : study;
+  const unchecked = S.exams.some(e => e.d === today && e.t < 2 && !e.r) ? '¿De verdad que has corregido? Repasa los fallos y márcalo.' : '';
+  if (soft) return Object.assign({}, WORDS, {nagText: unchecked || WORDS.nagText, pinText: unchecked || WORDS.pinText,
+    studyTitle: 'Un rato de teoría', studyText: due.length ? tip : 'Te quedan ' + hours(Math.max(0, st.goal - st.done)) + ' de estudio hoy.',
+    bedTitle: 'Antes de dormir'});
   return Object.assign({}, WORDS, {soft: mix(WORDS.soft), mid: mix(WORDS.mid), hard: mix(WORDS.hard),
     pinTitle: 'Pendiente hoy: {n}', pinText: st.pending ? tip : WORDS.pinText, nagText: 'Pendiente hoy: {n}. ' + (st.pending ? tip : 'Tests obligatorios.'),
     alarmText: 'Te quedan cosas por hacer hoy. El 26 de septiembre no espera.'});
 }
-function buildPlan(S, today, events, gymNames) {
+// soft: el APK sabe avisar de la teoría aparte, sin pantalla completa.
+function buildPlan(S, today, events, gymNames, soft) {
   const days = {};
   for (let i = 0; i <= 45; i++) {
     const d = add(today, i);
     if (d > END) break;
     const w = monday(d), week = S.gym.weeks[w] || {};
     const gym = Object.keys(week).filter(t => week[t] === dow(d) && !S.gym.log[w + '|' + t]).map(t => (gymNames || {})[t] || t).join(' y ');
-    days[d] = {p: pending(S, d, today, events) + (d === today ? +studyState(S, d).pending : +!isOff(S, d)), off: isOff(S, d), free: S.shifts[d] === 'L', shift: shiftOf(S, d) || null,
+    days[d] = {p: pending(S, d, today, events) + (soft ? 0 : d === today ? +studyState(S, d).pending : +!isOff(S, d)),
+      study: d === today ? studyState(S, d).pending : !isOff(S, d), review: d === today ? bedReview(S, d) : '', off: isOff(S, d), free: S.shifts[d] === 'L', shift: shiftOf(S, d) || null,
       x: S.exams.some(e => e.d === d && e.t === 2), gym: gym,
       label: rest(d) ? 'Hoy se descansa' : S.moved[d] ? 'Hoy aplazado' : ''};
   }
   const f = fails(S, today, events);
   if (days[today]) days[today].fail = pending(S, today, today, events) ? failMessage(f[0] + 1, f[1] + 1) || WORDS.failText : 'Ayer no llegaste a tus horas de estudio. Hoy, a por ellas.';
   return {wake: S.cfg.wake, hard: S.cfg.hard, sleep: S.cfg.sleep, testApp: S.cfg.testApp, start: S.start, end: END,
-    def: 2 + S.cfg.topicMin, streak: streak(S, today, events), words: wordsFor(S, today, pending(S, today, today, events)), keywords: KEYWORDS, days: days};
+    def: (soft ? 1 : 2) + S.cfg.topicMin, studyAt: [12 * 60, 17 * 60, 20 * 60], bed: 22 * 60 + 30, streak: streak(S, today, events), words: wordsFor(S, today, pending(S, today, today, events), soft), keywords: KEYWORDS, days: days};
 }
-const R = {studyState, wordsFor, resetPruebas, dropExtra, PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
+const R = {bedReview, studyState, wordsFor, resetPruebas, dropExtra, PHRASES, phrase, daysLeft, END, iso, add, monday, rest, topicsIn, kind, fresh, quota, owed, pending, spread, move, undoMoves, streak, fails, failMessage, advice, needed, buildPlan, topicQuota, weekTopics, isOff, shiftOf, testsDone, studyMin, topicMin};
 if (typeof module !== 'undefined') { module.exports = R; return; }
 
 /* ---------- pantalla: base ---------- */
@@ -560,7 +573,7 @@ function save() {
   const d = T();
   for (let i = 0; i < 2; i++) { const day = add(d, i); S.quota[day] = quota(S, day, d, events).base; }
   N.save(JSON.stringify(S));
-  N.setPlan(JSON.stringify(buildPlan(S, d, events, gymNames())));
+  N.setPlan(JSON.stringify(buildPlan(S, d, events, gymNames(), !!(N.soft && N.soft()))));
 }
 function changed() { save(); render(); }
 
@@ -721,6 +734,7 @@ function screenHoy() {
     if (next.length) h += card(`<div class="so">La semana que viene</div><b>${temasText(next)}</b>`);
     h += btn('Corregir los temas de la semana', 'weekTopics');
   }
+  if (bedReview(S, d)) h += card(`<h2 class="am">Antes de dormir</h2><div>${bedReview(S, d)}</div>` + btn('Hecho, ya lo he repasado', 'bedDone'));
   h += studyCard(d);
   h += card(`<h2>Apuntar cualquier test</h2><div class="so">${off ? 'Hoy no te exige nada: es para guiarte.' : 'Cuando quieras y con las preguntas que sean.'}</div>` + btn('Apuntar general', 'add', '0') + btn('Apuntar de un tema', 'add', '1'));
   h += btn('Apuntar extra (InnoTest / personalizado)', 'add', '2');
@@ -847,7 +861,7 @@ Object.assign(acts, {
   review: id => {
     const e = S.exams.find(x => x.id === +id), wait = 5 * 60000 - (Date.now() - e.id);
     if (wait > 0) return note('Repasa de verdad', 'Espera ' + Math.ceil(wait / 60000) + ' min más.');
-    ask('¿Qué has fallado?', [['f', 'Temas o cosas (o "sin fallos")']], s => {
+    ask('¿De verdad que has corregido?', [['f', '¿Qué has fallado? Temas o cosas (o "sin fallos")']], s => {
       const f = val(s, 'f');
       if (f.length < 3) return 'Escribe al menos el tema';
       e.r = true; e.f = f; close(); changed();
@@ -1008,6 +1022,7 @@ function stopTimer() {
   return m;
 }
 Object.assign(acts, {
+  bedDone: () => { S.bedDone = T(); changed(); },
   quick: v => { const [n, m] = v.split(',').map(Number); addStudy(n, m, T()); changed(); },
   noStudy: () => { S.studySkip = T(); changed(); note('No pasa nada', 'Mañana, a por algo mejor.'); },
   yesStudy: () => { delete S.studySkip; changed(); },
