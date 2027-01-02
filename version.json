@@ -1,5 +1,5 @@
 {
- "v": 7,
- "sig": "MEYCIQCCw+fRxZBJSxXmg9cEjI5hLHph63iLQurQQhaFQCPIAAIhAJPd3cupa7Iqv9PuAUOwtSYhXkz25EX6j8sER9Cd6mcF",
- "notes": "El test de 50 ahora te pregunta qué tema vas a hacer, según tu calendario, y te enseña los de la semana que viene."
+ "v": 8,
+ "sig": "MEUCIQDvn1Dwp2J/gwNeUmGDAWy742JArS75UJ/L3d1alEaG6QIgJUG4IlB9jr5QsP+aZjr5bDIe4jXN2xmwOBVeFyuRn0c=",
+ "notes": "Los temas de la semana salen solo de tu planificación. Si no tienes ninguno, eliges del 1 al 45."
 }

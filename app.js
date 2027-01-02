@@ -1,6 +1,6 @@
 /* Persistencia · parte actualizable. Sin nombres ni datos personales: este archivo es público. */
 var window_ = typeof window !== 'undefined' ? window : {};
-window_.APP_V = 7;
+window_.APP_V = 8;
 (function () {
 'use strict';
 const END = '2027-09-26', TARGET = 7.5;
@@ -351,10 +351,12 @@ function kind(title) {
   return has(KEYWORDS.skip) ? 'other' : has(KEYWORDS.clazz) ? 'clazz' : has(KEYWORDS.work) ? 'work' :
     has(KEYWORDS.train) ? 'train' : has(KEYWORDS.test) ? 'test' : has(KEYWORDS.study) ? 'study' : 'other';
 }
+const WEEK_EVENT = /organizar semana|test\s*50|clase\s+eb\s*44/i;
 function weekTopics(S, d, events) {
   if (S.manual.week === monday(d)) return topicsIn('temas ' + S.manual.topics);
   const a = monday(d), b = add(a, 6);
-  return [...new Set((events || []).filter(e => e.d >= a && e.d <= b).flatMap(e => topicsIn(e.t)))];
+  // Solo los eventos con los que organizas tu semana: así no cuentan los de otros calendarios ni un "tema 8" suelto.
+  return [...new Set((events || []).filter(e => e.d >= a && e.d <= b && WEEK_EVENT.test(e.t) && !/arrastre/i.test(e.t)).flatMap(e => topicsIn(e.t)))];
 }
 const topic = (S, n) => S.topics[n] || {};
 const testsDone = (S, n, src, before) => (topic(S, n)[src + 'Before'] || 0) +
@@ -687,10 +689,10 @@ function screenHoy() {
     else {
       const info = n => { const done = S.exams.filter(e => e.tema === n && e.d >= monday(d)).length; return 'Tema ' + n + (done ? ' · ' + done + ' hecho' + (done > 1 ? 's' : '') + ' esta semana' : ''); };
       h += card('<h2>○ ¿De qué vas a hacer el test de 50?</h2>' +
-        `<div class="so">${topics.length ? 'Esta semana, según tu calendario:' : 'Esta semana no veo temas en tu calendario.'}</div>` +
+        `<div class="so">${topics.length ? 'Esta semana te toca, según tu calendario:' : 'Esta semana no tienes temas asignados: elige los que quieras.'}</div>` +
         topics.map(n => btn(info(n), 'pick', String(n))).join('') +
         (topics.length > 1 && topics.length < 6 ? btn('Un test con todos: ' + topics.join(', '), 'pick', topics.join('.')) : '') +
-        btn(topics.length ? 'Otros temas' : 'Elegir temas', 'pickAny', '', topics.length ? '' : 'p'));
+        btn(topics.length ? 'Otros temas (del 1 al 45)' : 'Elegir tema (del 1 al 45)', 'pickAny', '', topics.length ? '' : 'p'));
     }
     if (next.length) h += card(`<div class="so">La semana que viene</div><b>${temasText(next)}</b>`);
     h += btn('Corregir los temas de la semana', 'weekTopics');
